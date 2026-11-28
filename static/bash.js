@@ -4,6 +4,13 @@ const socket = io({ transports: ["polling"] });
 
 const CURRENT_LAB = "bash";
 const HOSTS = ["bash-server"];
+const startSound = new Audio("/static/sounds/start_sound.mp3");
+const stopSound = new Audio("/static/sounds/stop_sound.mp3");
+
+function playSound(sound) {
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
 
 const terminalElement = document.getElementById("terminal");
 const terminalState = document.getElementById("terminalState");
@@ -1311,10 +1318,12 @@ async function clusterAction(action) {
     });
 
     if (action === "create") {
+      playSound(startSound);
       startCountdown(DEFAULT_LAB_DURATION_SECONDS);
     }
 
     if (action === "stop" || action === "destroy") {
+      playSound(stopSound);
       clearInterval(fastConnectionCheck);
       fastConnectionCheck = null;
 
@@ -1344,7 +1353,6 @@ async function clusterAction(action) {
     await refreshStatus();
   }
 }
-
 // -------------------------------------------------------------------------
 // Event listeners
 // -------------------------------------------------------------------------
@@ -1421,6 +1429,8 @@ document.getElementById("startBtn")?.addEventListener("click", async () => {
       { method: "POST" },
     );
 
+    playSound(startSound);
+
     await refreshStatus();
     await connectTerminal(activeContainer);
   } catch (error) {
@@ -1434,6 +1444,8 @@ document.getElementById("stopBtn")?.addEventListener("click", async () => {
       labEndpoint(`/containers/${encodeURIComponent(activeContainer)}/stop`),
       { method: "POST" },
     );
+
+    playSound(stopSound);
 
     await closeTerminalSession(activeContainer);
     await refreshStatus();
@@ -1451,6 +1463,8 @@ document.getElementById("deleteBtn")?.addEventListener("click", async () => {
       { method: "DELETE" },
     );
 
+    playSound(stopSound);
+
     await closeTerminalSession(activeContainer);
     clearTerminalScreen(activeContainer);
 
@@ -1463,7 +1477,6 @@ document.getElementById("deleteBtn")?.addEventListener("click", async () => {
 terminalElement?.addEventListener("click", () => {
   terminals[activeContainer]?.focus();
 });
-
 // -------------------------------------------------------------------------
 // Terminal/document splitter
 // -------------------------------------------------------------------------
@@ -1763,6 +1776,8 @@ socket.on("cluster_expired", async (data) => {
   clearCountdown();
   labCreatingMessageShown = false;
   terminalConnectedMessageShown = false;
+
+  playSound(stopSound); // Expiry sound
 
   await closeTerminalSession(activeContainer);
   clearTerminalScreen(activeContainer);
