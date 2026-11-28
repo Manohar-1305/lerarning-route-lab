@@ -4,6 +4,13 @@ const socket = io({ transports: ["polling"] });
 
 const CURRENT_LAB = "jenkins";
 const HOSTS = ["jenkins-server"];
+const startSound = new Audio("/static/sounds/start_sound.mp3");
+const stopSound = new Audio("/static/sounds/stop_sound.mp3");
+
+function playSound(sound) {
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
 
 const terminalElement = document.getElementById("terminal");
 const terminalState = document.getElementById("terminalState");
@@ -1478,6 +1485,7 @@ async function clusterAction(action) {
     });
 
     if (action === "create") {
+      playSound(startSound);
       clearTerminalDisplay("jenkins-server");
 
       startCountdown(DEFAULT_LAB_DURATION_SECONDS);
@@ -1489,6 +1497,7 @@ async function clusterAction(action) {
 
     if (action === "stop" || action === "destroy") {
       clearCountdown();
+      playSound(stopSound);
 
       labReadyForTerminal = false;
       labBusyMessageActive = false;
@@ -1585,7 +1594,6 @@ document
 // -------------------------------------------------------------------------
 // Individual container controls
 // -------------------------------------------------------------------------
-
 document.getElementById("startBtn")?.addEventListener("click", async () => {
   try {
     await api(
@@ -1593,6 +1601,7 @@ document.getElementById("startBtn")?.addEventListener("click", async () => {
       { method: "POST" },
     );
 
+    playSound(startSound);
     await refreshStatus();
     await connectTerminal(activeContainer);
   } catch (error) {
@@ -1607,9 +1616,9 @@ document.getElementById("stopBtn")?.addEventListener("click", async () => {
       { method: "POST" },
     );
 
+    playSound(stopSound);
     await closeTerminalSession(activeContainer);
     clearTerminalDisplay(activeContainer);
-
     await refreshStatus();
   } catch (error) {
     alert(error.message);
@@ -1625,9 +1634,9 @@ document.getElementById("deleteBtn")?.addEventListener("click", async () => {
       { method: "DELETE" },
     );
 
+    playSound(stopSound);
     await closeTerminalSession(activeContainer);
     clearTerminalDisplay(activeContainer);
-
     await refreshStatus();
   } catch (error) {
     alert(error.message);
@@ -1905,6 +1914,8 @@ socket.on("lab_ready", async (data) => {
 
 socket.on("cluster_expired", async (data) => {
   if (data.lab && data.lab !== CURRENT_LAB) return;
+
+  playSound(stopSound);
 
   clearCountdown();
   clearAllTerminalDisplays();
