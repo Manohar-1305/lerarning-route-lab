@@ -3,6 +3,13 @@
 const socket = io({ transports: ["polling"] });
 const CURRENT_LAB = "ansible";
 const HOSTS = ["ansible-controller", "ansible-client"];
+const startSound = new Audio("/static/sounds/start_sound.mp3");
+const stopSound = new Audio("/static/sounds/stop_sound.mp3");
+
+function playSound(sound) {
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
 
 const terminalElement = document.getElementById("terminal");
 const terminalState = document.getElementById("terminalState");
@@ -1168,6 +1175,7 @@ async function clusterAction(action) {
     });
 
     if (action === "create") {
+      playSound(startSound);
       HOSTS.forEach((name) => {
         clearTerminalDisplay(name);
       });
@@ -1178,6 +1186,7 @@ async function clusterAction(action) {
     }
 
     if (action === "stop" || action === "destroy") {
+      playSound(stopSound);
       clearCountdown();
       labReadyForTerminal = false;
       labBusyMessageActive = false;
@@ -1257,6 +1266,8 @@ document.getElementById("startBtn")?.addEventListener("click", async () => {
       { method: "POST" },
     );
 
+    playSound(startSound);
+
     await refreshStatus();
     await connectTerminal(activeContainer);
   } catch (error) {
@@ -1270,6 +1281,8 @@ document.getElementById("stopBtn")?.addEventListener("click", async () => {
       labEndpoint(`/containers/${encodeURIComponent(activeContainer)}/stop`),
       { method: "POST" },
     );
+
+    playSound(stopSound);
 
     await closeTerminalSession(activeContainer);
     clearTerminalDisplay(activeContainer);
@@ -1287,6 +1300,8 @@ document.getElementById("deleteBtn")?.addEventListener("click", async () => {
       labEndpoint(`/containers/${encodeURIComponent(activeContainer)}`),
       { method: "DELETE" },
     );
+
+    playSound(stopSound);
 
     await closeTerminalSession(activeContainer);
     clearTerminalDisplay(activeContainer);
@@ -1591,6 +1606,8 @@ socket.on("lab_ready", async (data) => {
 
 socket.on("cluster_expired", async (data) => {
   if (data.lab && data.lab !== CURRENT_LAB) return;
+
+  playSound(stopSound);
 
   clearCountdown();
   clearAllTerminalDisplays();
