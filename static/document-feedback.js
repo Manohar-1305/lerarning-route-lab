@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
+  const documentList = document.getElementById("documentList");
   const progressPanel = document.getElementById("progressPanel");
   const progressActions = progressPanel?.querySelector(".progress-actions");
-  const documentList = document.getElementById("documentList");
 
   if (!documentList || !progressPanel || !progressActions) return;
 
@@ -48,6 +48,11 @@ document.addEventListener("DOMContentLoaded", () => {
     .df-star.active,
     .df-star:hover {
       color: #facc15;
+    }
+
+    .df-star:disabled {
+      cursor: not-allowed;
+      opacity: .5;
     }
 
     .df-rating-popup {
@@ -123,10 +128,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <div class="df-rating-stars-row">
       ${[1, 2, 3, 4, 5].map(value => `
-        <button type="button"
-                class="df-star"
-                data-rating="${value}"
-                aria-label="${value} stars">★</button>
+        <button
+          type="button"
+          class="df-star"
+          data-rating="${value}"
+          aria-label="${value} stars">★</button>
       `).join("")}
     </div>
   `;
@@ -139,33 +145,34 @@ document.addEventListener("DOMContentLoaded", () => {
   popup.innerHTML = `
     <h4>Share your feedback</h4>
 
-    <textarea id="dfRatingComment"
-              maxlength="2000"
-              placeholder="Share your feedback..."></textarea>
+    <textarea
+      id="dfRatingComment"
+      maxlength="2000"
+      placeholder="Share your feedback..."></textarea>
 
     <div class="df-rating-footer">
       <span class="df-rating-status" id="dfRatingStatus"></span>
 
-      <button type="button"
-              class="df-rating-submit"
-              id="dfRatingSubmit">Submit</button>
+      <button
+        type="button"
+        class="df-rating-submit"
+        id="dfRatingSubmit">Submit</button>
     </div>
   `;
 
   progressPanel.appendChild(popup);
 
-  const commentInput = document.getElementById("dfRatingComment");
-  const submitButton = document.getElementById("dfRatingSubmit");
-  const statusText = document.getElementById("dfRatingStatus");
+  const commentInput = popup.querySelector("#dfRatingComment");
+  const submitButton = popup.querySelector("#dfRatingSubmit");
+  const statusText = popup.querySelector("#dfRatingStatus");
 
   let selectedRating = 0;
   let currentDocument = "";
   let requestInProgress = false;
-  let loadRequestId = 0;
 
   function getSelectedDocument() {
-    const selectedItem = document.querySelector(
-      "#documentList .document-list-item.selected"
+    const selectedItem = documentList.querySelector(
+      ".document-list-item.selected"
     );
 
     return selectedItem?.dataset.documentName || "";
@@ -196,7 +203,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function loadFeedback() {
     const name = getSelectedDocument();
-    const requestId = ++loadRequestId;
 
     currentDocument = name;
     resetRating();
@@ -223,13 +229,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const data = await response.json();
 
-      if (
-        requestId !== loadRequestId ||
-        currentDocument !== name ||
-        getSelectedDocument() !== name
-      ) {
-        return;
-      }
+      if (currentDocument !== name) return;
 
       selectedRating = Number(data.feedback?.rating || 0);
       commentInput.value = data.feedback?.feedback || "";
@@ -240,9 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
         submitButton.textContent = "Update";
       }
     } catch (error) {
-      if (requestId === loadRequestId) {
-        setStatus(error.message, true);
-      }
+      setStatus(error.message, true);
     }
   }
 
@@ -315,10 +313,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  documentList.addEventListener("click", event => {
-    if (event.target.closest(".document-list-item")) {
-      window.setTimeout(loadFeedback, 0);
-    }
+  documentList.addEventListener("click", () => {
+    setTimeout(loadFeedback, 0);
   });
 
   const observer = new MutationObserver(() => {
@@ -333,7 +329,7 @@ document.addEventListener("DOMContentLoaded", () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["class", "data-document-name"]
+    attributeFilter: ["class"]
   });
 
   loadFeedback();
