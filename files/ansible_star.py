@@ -326,33 +326,70 @@ def document_check_path(name):
 
 
 def document_statuses(uid, slug):
-    names = document_names()
+    all_names = document_names()
+
+    # Keep only documents belonging to this lab.
+    names = [
+        name for name in all_names
+        if name.split("/", 1)[0].lower() == slug.lower()
+    ]
 
     with progress_lock:
         completed = set(get_completed(uid, slug))
 
-    statuses = {}
-    current_found = False
+    categories = {}
 
     for name in names:
-        if name in completed:
-            statuses[name] = "completed"
-        elif not current_found:
-            statuses[name] = "current"
-            current_found = True
-        else:
-            statuses[name] = "locked"
+        parts = Path(name).parts
+
+        # Expected structure:
+        # ansible/Beginner/document.md
+        # ansible/Intermediate/document.md
+        # ansible/Advanced/document.md
+        category = (
+            parts[1].strip().lower()
+            if len(parts) >= 3
+            else "general"
+        )
+
+        categories.setdefault(category, []).append(name)
+
+    statuses = {}
+
+    for category_names in categories.values():
+        current_found = False
+
+        for name in category_names:
+            if name in completed:
+                statuses[name] = "completed"
+            elif not current_found:
+                statuses[name] = "current"
+                current_found = True
+            else:
+                statuses[name] = "locked"
 
     return statuses
 
 
 def progress_payload(uid, slug):
     statuses = document_statuses(uid, slug)
-    names = document_names()
+
+    names = [
+        name for name in document_names()
+        if name.split("/", 1)[0].lower() == slug.lower()
+    ]
+
     total = len(names)
-    done = sum(1 for name in names if statuses[name] == "completed")
+    done = sum(
+        1 for name in names
+        if statuses.get(name) == "completed"
+    )
+
     current = next(
-        (name for name in names if statuses[name] == "current"),
+        (
+            name for name in names
+            if statuses.get(name) == "current"
+        ),
         None,
     )
 
@@ -361,10 +398,10 @@ def progress_payload(uid, slug):
     for name in names:
         documents.append({
             "name": name,
-            "title": Path(name).stem.replace("-", " ").replace(
-                "_", " "
-            ).title(),
-            "status": statuses[name],
+            "title": Path(name).stem.replace(
+                "-", " "
+            ).replace("_", " ").title(),
+            "status": statuses.get(name, "locked"),
             "has_check": document_check_path(name).is_file(),
         })
 
@@ -377,7 +414,6 @@ def progress_payload(uid, slug):
         "complete": bool(total and done == total),
         "documents": documents,
     }
-
 
 def reset_progress(uid, slug):
     with progress_lock:
