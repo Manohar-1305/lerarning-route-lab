@@ -9,7 +9,201 @@
         href="{{ url_for('static', filename='ansible.css') }}" />
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css" />
-  <script defer src="{{ url_for('static', filename='document-feedback.js', v='1') }}"></script>
+
+  <script src="{{ url_for('static', filename='document-feedback.js', v='1') }}"></script>
+
+  <style>
+    #documentsPanel {
+      display: grid;
+      grid-template-columns: minmax(190px, 25%) minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #progressPanel {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    #documentsPanel > .section-heading {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    #documentCategories {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      flex-wrap: wrap;
+    }
+
+    .document-category-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 9px 16px;
+      border: 1px solid #344154;
+      border-radius: 5px;
+      background: #202d3e;
+      color: #dce6f3;
+      cursor: pointer;
+    }
+
+    .document-category-button:hover {
+      background: #2a3a50;
+    }
+
+    .document-category-button.active {
+      background: #263c60;
+      border-color: #3b82f6;
+    }
+
+    .document-category-button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .category-count {
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: #344154;
+      font-size: 11px;
+    }
+
+    #documentList {
+      grid-column: 1;
+      grid-row: 4;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      min-height: 0;
+      height: 100%;
+      max-height: none;
+      padding: 10px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: #172231;
+      border-right: 1px solid #344154;
+      border-bottom: none;
+    }
+
+    .document-list-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 42px;
+      flex-shrink: 0;
+      padding: 8px;
+      border: 1px solid #344154;
+      border-radius: 5px;
+      background: #202d3e;
+      color: #dce6f3;
+      text-align: left;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+
+    .document-list-item:hover:not(:disabled) {
+      background: #2a3a50;
+      border-color: #64748b;
+    }
+
+    .document-list-item.selected {
+      background: #263c60;
+      border-color: #3b82f6;
+    }
+
+    .document-list-item.completed {
+      border-left: 3px solid #22c55e;
+    }
+
+    .document-list-item.current {
+      border-left: 3px solid #3b82f6;
+    }
+
+    .document-list-item.locked {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .document-number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 25px;
+      height: 25px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: #344154;
+      font-size: 12px;
+    }
+
+    .document-item-title {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+
+    .document-item-status {
+      flex-shrink: 0;
+      font-size: 10px;
+      color: #aab8ca;
+    }
+
+    .document-empty {
+      padding: 15px;
+      color: #aab8ca;
+      font-size: 13px;
+    }
+
+    #documentContent {
+      grid-column: 2;
+      grid-row: 4;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .document-html-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 600px;
+      border: 0;
+      background: #fff;
+    }
+
+    @media (max-width: 800px) {
+      #documentsPanel {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(180px, 35%) minmax(400px, 1fr);
+      }
+
+      #documentCategories {
+        grid-column: 1;
+        grid-row: 3;
+      }
+
+      #documentList {
+        grid-column: 1;
+        grid-row: 4;
+        border-right: none;
+        border-bottom: 1px solid #344154;
+      }
+
+      #documentContent {
+        grid-column: 1;
+        grid-row: 5;
+      }
+    }
+  </style>
 </head>
 
 <body>
@@ -190,13 +384,31 @@
         </div>
       </div>
 
-      <div class="document-actions">
-        <select id="documentSelect" aria-label="Select document">
-          <option value="">Select a document</option>
-        </select>
-        <button id="reloadDocsBtn" class="button secondary" type="button">
-          Refresh
+      <div class="document-category-navigation" id="documentCategories">
+        <button class="document-category-button active"
+                data-category="Beginner"
+                type="button">
+          Beginner
+          <span class="category-count" id="beginnerCount">0/0</span>
         </button>
+
+        <button class="document-category-button"
+                data-category="Intermediate"
+                type="button">
+          Intermediate
+          <span class="category-count" id="intermediateCount">0/0</span>
+        </button>
+
+        <button class="document-category-button"
+                data-category="Advanced"
+                type="button">
+          Advanced
+          <span class="category-count" id="advancedCount">0/0</span>
+        </button>
+      </div>
+
+      <div id="documentList" class="document-list">
+        <div class="document-empty">Loading documents...</div>
       </div>
 
       <div id="documentContent" class="document-content">
@@ -218,190 +430,14 @@
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js"></script>
-  <script src="{{ url_for('static', filename='ansible.js', v='2') }}"></script>
+  <script src="{{ url_for('static', filename='ansible.js', v='5') }}"></script>
 
   <script>
     document.addEventListener("DOMContentLoaded", function () {
       const documentsButton = document.getElementById("documentsButton");
-      const hostsButton = document.getElementById("hostsButton");
       const documentsPanel = document.getElementById("documentsPanel");
-      const terminalPanel = document.getElementById("terminalPanel");
-      const documentSelect = document.getElementById("documentSelect");
-      const documentContent = document.getElementById("documentContent");
-      const reloadDocsBtn = document.getElementById("reloadDocsBtn");
-      const workspace = document.getElementById("workspace");
-      const horizontalSplitter = document.getElementById("horizontalSplitter");
-      const verticalSplitter = document.getElementById("verticalSplitter");
 
-      const terminalMaximizeBtn =
-        document.getElementById("terminalMaximizeBtn");
-      const documentMaximizeBtn =
-        document.getElementById("documentMaximizeBtn");
-
-      let documentsCache = [];
-      let maximizedPanel = null;
-
-      function escapeHtml(value) {
-        return String(value).replace(/[&<>"']/g, function (character) {
-          return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-          }[character];
-        });
-      }
-
-      function inlineMarkdown(value) {
-        let text = escapeHtml(value);
-        text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
-        text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-        text = text.replace(/\*(.+?)\*/g, "<em>$1</em>");
-        return text;
-      }
-
-      function renderMarkdown(markdown) {
-        const lines = String(markdown).replace(/\r\n/g, "\n").split("\n");
-        const output = [];
-        let paragraph = [];
-        let codeLines = [];
-        let inCode = false;
-        let codeLanguage = "";
-        let listType = null;
-        let listItems = [];
-
-        function flushParagraph() {
-          if (paragraph.length) {
-            output.push(
-              "<p>" + inlineMarkdown(paragraph.join(" ").trim()) + "</p>"
-            );
-            paragraph = [];
-          }
-        }
-
-        function flushCode() {
-          output.push(
-            '<pre><code class="language-' +
-            escapeHtml(codeLanguage || "text") +
-            '">' +
-            escapeHtml(codeLines.join("\n")) +
-            "</code></pre>"
-          );
-          codeLines = [];
-          codeLanguage = "";
-        }
-
-        function flushList() {
-          if (listType && listItems.length) {
-            output.push(
-              "<" + listType + ">" +
-              listItems.map(item => "<li>" + inlineMarkdown(item) + "</li>").join("") +
-              "</" + listType + ">"
-            );
-          }
-          listType = null;
-          listItems = [];
-        }
-
-        for (const line of lines) {
-          const fence = line.match(/^\s*```([\w.+-]*)\s*$/);
-
-          if (fence) {
-            flushParagraph();
-            flushList();
-
-            if (inCode) {
-              flushCode();
-              inCode = false;
-            } else {
-              inCode = true;
-              codeLanguage = fence[1] || "text";
-            }
-            continue;
-          }
-
-          if (inCode) {
-            codeLines.push(line);
-            continue;
-          }
-
-          if (!line.trim()) {
-            flushParagraph();
-            flushList();
-            continue;
-          }
-
-          const heading = line.match(/^(#{1,6})\s+(.+)$/);
-
-          if (heading) {
-            flushParagraph();
-            flushList();
-            const level = heading[1].length;
-            output.push(
-              "<h" + level + ">" +
-              inlineMarkdown(heading[2]) +
-              "</h" + level + ">"
-            );
-            continue;
-          }
-
-          if (/^\s*---+\s*$/.test(line)) {
-            flushParagraph();
-            flushList();
-            output.push("<hr>");
-            continue;
-          }
-
-          const quote = line.match(/^\s*>\s?(.*)$/);
-
-          if (quote) {
-            flushParagraph();
-            flushList();
-            output.push(
-              "<blockquote><p>" +
-              inlineMarkdown(quote[1]) +
-              "</p></blockquote>"
-            );
-            continue;
-          }
-
-          const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
-
-          if (unordered) {
-            flushParagraph();
-            if (listType !== "ul") {
-              flushList();
-              listType = "ul";
-            }
-            listItems.push(unordered[1]);
-            continue;
-          }
-
-          const ordered = line.match(/^\s*\d+\.\s+(.+)$/);
-
-          if (ordered) {
-            flushParagraph();
-            if (listType !== "ol") {
-              flushList();
-              listType = "ol";
-            }
-            listItems.push(ordered[1]);
-            continue;
-          }
-
-          flushList();
-          paragraph.push(line);
-        }
-
-        if (inCode) flushCode();
-        flushParagraph();
-        flushList();
-
-        return '<div class="markdown-body">' + output.join("\n") + "</div>";
-      }
-
-      documentsButton.addEventListener("click", function () {
+      documentsButton?.addEventListener("click", function () {
         documentsPanel.scrollIntoView({
           behavior: "smooth",
           block: "start"
@@ -413,457 +449,7 @@
           documentsPanel.classList.remove("documents-highlight");
         }, 1200);
       });
-
-      hostsButton?.addEventListener("click", function () {
-        terminalPanel.scrollIntoView({
-          behavior: "smooth",
-          block: "start"
-        });
-      });
-
-      async function loadDocuments() {
-        const previousSelection = documentSelect.value;
-
-        try {
-          const response = await fetch("/api/documents", {
-            cache: "no-store"
-          });
-
-          if (!response.ok) {
-            throw new Error("Unable to load documents.");
-          }
-
-          const result = await response.json();
-
-          if (!result.success || !Array.isArray(result.documents)) {
-            throw new Error("Invalid document response.");
-          }
-
-          documentsCache = result.documents.filter(function (item) {
-            return item.name.startsWith("ansible/");
-          });
-
-          documentSelect.replaceChildren();
-
-          documentsCache.forEach(function (item) {
-            const option = document.createElement("option");
-            option.value = item.name;
-            option.textContent = item.title || item.name;
-            documentSelect.appendChild(option);
-          });
-
-          if (documentsCache.length === 0) {
-            documentContent.textContent =
-              "No documentation files found in documents/ansible/.";
-            return;
-          }
-
-          const previousDocumentExists = documentsCache.some(
-            item => item.name === previousSelection
-          );
-
-          documentSelect.value = previousDocumentExists
-            ? previousSelection
-            : documentsCache[0].name;
-
-          showSelectedDocument();
-        } catch (error) {
-          documentContent.textContent =
-            error.message || "Unable to load documents.";
-        }
-      }
-
-      /*
-       * Video is visible by default.
-       * Supports HTML video elements and embedded YouTube/Vimeo videos.
-       * Hide Video hides only the video, not the lesson content.
-       */
-      function addVideoControls(html) {
-        const parser = new DOMParser();
-        const parsed = parser.parseFromString(html, "text/html");
-
-        const mediaElements = Array.from(
-          parsed.querySelectorAll("video, iframe")
-        ).filter(function (element) {
-          if (element.tagName.toLowerCase() === "video") {
-            return true;
-          }
-
-          const source = (
-            element.getAttribute("src") ||
-            element.getAttribute("data-src") ||
-            ""
-          ).toLowerCase();
-
-          return /youtube\.com|youtu\.be|vimeo\.com|wistia\.com|loom\.com|dailymotion\.com/.test(source);
-        });
-
-        if (!mediaElements.length) {
-          return html;
-        }
-
-        const style = parsed.createElement("style");
-        style.textContent = `
-          .ansible-video-controls {
-            display: flex;
-            justify-content: flex-start;
-            align-items: center;
-            margin: 10px 0;
-          }
-
-          .ansible-video-toggle {
-            padding: 8px 14px;
-            border: 0;
-            border-radius: 4px;
-            background: #198754;
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-          }
-
-          .ansible-video-toggle:hover {
-            background: #157347;
-          }
-
-          .ansible-video-wrapper {
-            width: 100%;
-            max-width: 900px;
-            margin: 0 0 18px;
-          }
-
-          .ansible-video-wrapper video,
-          .ansible-video-wrapper iframe {
-            display: block;
-            width: 100%;
-            max-width: 100%;
-            aspect-ratio: 16 / 9;
-            height: auto;
-            border: 0;
-            filter: none;
-            visibility: visible;
-            opacity: 1;
-          }
-
-          .ansible-video-wrapper iframe {
-            min-height: 300px;
-          }
-
-          .ansible-video-wrapper video {
-            object-fit: contain;
-          }
-        `;
-
-        parsed.head.appendChild(style);
-
-        const control = parsed.createElement("div");
-        control.className = "ansible-video-controls";
-
-        const button = parsed.createElement("button");
-        button.type = "button";
-        button.className = "ansible-video-toggle";
-        button.textContent = "Hide Video";
-        button.setAttribute("aria-expanded", "true");
-
-        control.appendChild(button);
-
-        const wrapper = parsed.createElement("div");
-        wrapper.className = "ansible-video-wrapper";
-
-        const firstMedia = mediaElements[0];
-        const parent = firstMedia.parentNode;
-
-        parent.insertBefore(control, firstMedia);
-        parent.insertBefore(wrapper, firstMedia);
-
-        mediaElements.forEach(function (element) {
-          element.removeAttribute("hidden");
-          element.style.display = "block";
-          element.style.visibility = "visible";
-          element.style.opacity = "1";
-
-          if (element.tagName.toLowerCase() === "video") {
-            element.controls = true;
-          }
-
-          wrapper.appendChild(element);
-        });
-
-        button.addEventListener("click", function () {
-          const visible = wrapper.style.display !== "none";
-
-          wrapper.style.display = visible ? "none" : "block";
-          button.textContent = visible ? "Show Video" : "Hide Video";
-          button.setAttribute("aria-expanded", String(!visible));
-
-          if (visible) {
-            wrapper.querySelectorAll("video").forEach(function (video) {
-              video.pause();
-            });
-          }
-        });
-
-        return "<!doctype html>\n" + parsed.documentElement.outerHTML;
-      }
-
-      function showSelectedDocument() {
-        const selectedName = documentSelect.value;
-
-        if (!selectedName) {
-          documentContent.textContent =
-            "Select a document from the dropdown to view it here.";
-          return;
-        }
-
-        const selectedDocument = documentsCache.find(
-          item => item.name === selectedName
-        );
-
-        if (!selectedDocument) {
-          documentContent.textContent = "Document not found.";
-          return;
-        }
-
-        const extension = selectedDocument.name
-          .split(".")
-          .pop()
-          .toLowerCase();
-
-        if (extension === "html" || extension === "htm") {
-          const iframe = document.createElement("iframe");
-
-          iframe.className = "document-html-frame";
-          iframe.title = selectedDocument.title || selectedDocument.name;
-          iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
-          iframe.setAttribute("loading", "lazy");
-
-          iframe.srcdoc = selectedDocument.content;
-          documentContent.replaceChildren(iframe);
-        } else if (extension === "md") {
-          documentContent.innerHTML = renderMarkdown(
-            selectedDocument.content
-          );
-        } else {
-          const pre = document.createElement("pre");
-          pre.className = "document-text-source";
-          pre.textContent = selectedDocument.content;
-          documentContent.replaceChildren(pre);
-        }
-      }
-
-      function fitTerminal() {
-        try {
-          if (window.fitAddon &&
-              typeof window.fitAddon.fit === "function") {
-            window.fitAddon.fit();
-          }
-
-          window.dispatchEvent(new Event("resize"));
-        } catch (error) {
-          // Terminal may not be initialized yet.
-        }
-      }
-
-      function setMaximized(panel) {
-        const isAlreadyMaximized = maximizedPanel === panel;
-
-        workspace.classList.remove(
-          "terminal-maximized",
-          "documents-maximized"
-        );
-
-        if (isAlreadyMaximized) {
-          maximizedPanel = null;
-        } else {
-          maximizedPanel = panel;
-
-          workspace.classList.add(
-            panel === "terminal"
-              ? "terminal-maximized"
-              : "documents-maximized"
-          );
-        }
-
-        terminalMaximizeBtn.textContent = "⛶";
-        documentMaximizeBtn.textContent = "⛶";
-
-        terminalMaximizeBtn.title =
-          maximizedPanel === "terminal"
-            ? "Restore terminal layout"
-            : "Maximize terminal";
-
-        documentMaximizeBtn.title =
-          maximizedPanel === "documents"
-            ? "Restore document layout"
-            : "Maximize documents";
-
-        terminalMaximizeBtn.setAttribute(
-          "aria-label",
-          terminalMaximizeBtn.title
-        );
-
-        documentMaximizeBtn.setAttribute(
-          "aria-label",
-          documentMaximizeBtn.title
-        );
-
-        window.requestAnimationFrame(fitTerminal);
-      }
-
-      terminalMaximizeBtn.addEventListener("click", function () {
-        setMaximized("terminal");
-      });
-
-      documentMaximizeBtn.addEventListener("click", function () {
-        setMaximized("documents");
-      });
-
-      function installHorizontalResize() {
-        let dragging = false;
-
-        horizontalSplitter.addEventListener("pointerdown", function (event) {
-          if (maximizedPanel) return;
-
-          dragging = true;
-          horizontalSplitter.setPointerCapture(event.pointerId);
-          document.body.classList.add("resizing-horizontal");
-          event.preventDefault();
-        });
-
-        horizontalSplitter.addEventListener("pointermove", function (event) {
-          if (!dragging || maximizedPanel) return;
-
-          const bounds = workspace.getBoundingClientRect();
-          const splitterWidth =
-            horizontalSplitter.getBoundingClientRect().width;
-
-          const availableWidth = bounds.width - splitterWidth - 20;
-          const relativeX = event.clientX - bounds.left;
-
-          const minWidth = Math.max(220, availableWidth * 0.2);
-          const maxWidth = availableWidth - minWidth;
-
-          const leftWidth = Math.max(
-            minWidth,
-            Math.min(relativeX, maxWidth)
-          );
-
-          const rightWidth = availableWidth - leftWidth;
-
-          workspace.style.setProperty(
-            "--terminal-width",
-            leftWidth + "px"
-          );
-
-          workspace.style.setProperty(
-            "--documents-width",
-            rightWidth + "px"
-          );
-
-          fitTerminal();
-        });
-
-        function stopDragging() {
-          dragging = false;
-          document.body.classList.remove("resizing-horizontal");
-          fitTerminal();
-        }
-
-        horizontalSplitter.addEventListener("pointerup", stopDragging);
-        horizontalSplitter.addEventListener("pointercancel", stopDragging);
-
-        horizontalSplitter.addEventListener("keydown", function (event) {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-            return;
-          }
-
-          event.preventDefault();
-
-          const bounds = workspace.getBoundingClientRect();
-          const current = terminalPanel.getBoundingClientRect().width;
-          const next = current +
-            (event.key === "ArrowRight" ? 20 : -20);
-
-          const min = 220;
-          const max = bounds.width - 260;
-          const left = Math.max(min, Math.min(next, max));
-
-          workspace.style.setProperty("--terminal-width", left + "px");
-          workspace.style.setProperty(
-            "--documents-width",
-            Math.max(min, bounds.width - left - 20) + "px"
-          );
-
-          fitTerminal();
-        });
-      }
-
-      function installVerticalResize() {
-        let dragging = false;
-        let startY = 0;
-        let startHeight = 0;
-
-        verticalSplitter.addEventListener("pointerdown", function (event) {
-          if (maximizedPanel) return;
-
-          dragging = true;
-          startY = event.clientY;
-          startHeight = workspace.getBoundingClientRect().height;
-
-          verticalSplitter.setPointerCapture(event.pointerId);
-          document.body.classList.add("resizing-vertical");
-          event.preventDefault();
-        });
-
-        verticalSplitter.addEventListener("pointermove", function (event) {
-          if (!dragging || maximizedPanel) return;
-
-          const newHeight = Math.max(
-            300,
-            startHeight + event.clientY - startY
-          );
-
-          workspace.style.height = newHeight + "px";
-          fitTerminal();
-        });
-
-        function stopDragging() {
-          dragging = false;
-          document.body.classList.remove("resizing-vertical");
-          fitTerminal();
-        }
-
-        verticalSplitter.addEventListener("pointerup", stopDragging);
-        verticalSplitter.addEventListener("pointercancel", stopDragging);
-
-        verticalSplitter.addEventListener("keydown", function (event) {
-          if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-            return;
-          }
-
-          event.preventDefault();
-
-          const currentHeight = workspace.getBoundingClientRect().height;
-          const adjustment = event.key === "ArrowDown" ? 20 : -20;
-
-          workspace.style.height =
-            Math.max(300, currentHeight + adjustment) + "px";
-
-          fitTerminal();
-        });
-      }
-
-      documentSelect.addEventListener("change", showSelectedDocument);
-      reloadDocsBtn.addEventListener("click", loadDocuments);
-
-      installHorizontalResize();
-      installVerticalResize();
-      loadDocuments();
-
-      window.addEventListener("resize", fitTerminal);
     });
   </script>
 </body>
 </html>
-
-
