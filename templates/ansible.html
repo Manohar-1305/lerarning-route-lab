@@ -16,7 +16,7 @@
     #documentsPanel {
       display: grid;
       grid-template-columns: minmax(190px, 25%) minmax(0, 1fr);
-      grid-template-rows: auto auto auto minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
       min-height: 0;
       overflow: hidden;
     }
@@ -31,12 +31,21 @@
       grid-row: 2;
     }
 
-    #documentCategories {
-      grid-column: 1 / -1;
-      grid-row: 3;
+    .progress-actions {
       display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    /* Difficulty category buttons */
+    #documentCategories {
+      display: flex;
+      align-items: center;
       gap: 8px;
-      padding: 10px;
+      margin-left: 100px;
+      flex: 0 0 auto;
+      min-width: 0;
       flex-wrap: wrap;
     }
 
@@ -46,20 +55,48 @@
       justify-content: center;
       gap: 10px;
       padding: 9px 16px;
-      border: 1px solid #344154;
+      border: 1px solid transparent;
       border-radius: 5px;
-      background: #202d3e;
-      color: #dce6f3;
+      color: #ffffff;
       cursor: pointer;
+      transition: background .2s, border-color .2s, filter .2s;
     }
 
-    .document-category-button:hover {
-      background: #2a3a50;
+    /* Beginner - Green */
+    .document-category-button[data-category="Beginner"] {
+      background: #16a34a;
+      border-color: #15803d;
     }
 
+    .document-category-button[data-category="Beginner"]:hover {
+      background: #15803d;
+    }
+
+    /* Intermediate - Orange */
+    .document-category-button[data-category="Intermediate"] {
+      background: #ea580c;
+      border-color: #c2410c;
+    }
+
+    .document-category-button[data-category="Intermediate"]:hover {
+      background: #c2410c;
+    }
+
+    /* Advanced - Red */
+    .document-category-button[data-category="Advanced"] {
+      background: #dc2626;
+      border-color: #b91c1c;
+    }
+
+    .document-category-button[data-category="Advanced"]:hover {
+      background: #b91c1c;
+    }
+
+    /* Active category */
     .document-category-button.active {
-      background: #263c60;
-      border-color: #3b82f6;
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+      filter: brightness(1.12);
     }
 
     .document-category-button:disabled {
@@ -67,16 +104,18 @@
       cursor: not-allowed;
     }
 
+    /* Progress count badges */
     .category-count {
       padding: 2px 7px;
       border-radius: 10px;
-      background: #344154;
+      background: #166534;
+      color: #dcfce7;
       font-size: 11px;
     }
 
     #documentList {
       grid-column: 1;
-      grid-row: 4;
+      grid-row: 3;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -165,7 +204,7 @@
 
     #documentContent {
       grid-column: 2;
-      grid-row: 4;
+      grid-row: 3;
       min-width: 0;
       min-height: 0;
       overflow: auto;
@@ -180,27 +219,37 @@
       background: #fff;
     }
 
+    @media (max-width: 1100px) {
+      #documentCategories {
+        margin-left: 35px;
+      }
+    }
+
     @media (max-width: 800px) {
       #documentsPanel {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto minmax(180px, 35%) minmax(400px, 1fr);
+        grid-template-rows: auto auto minmax(180px, 35%) minmax(400px, 1fr);
+      }
+
+      .progress-actions {
+        flex-wrap: wrap;
       }
 
       #documentCategories {
-        grid-column: 1;
-        grid-row: 3;
+        margin-left: 0;
+        flex-basis: 100%;
       }
 
       #documentList {
         grid-column: 1;
-        grid-row: 4;
+        grid-row: 3;
         border-right: none;
         border-bottom: 1px solid #344154;
       }
 
       #documentContent {
         grid-column: 1;
-        grid-row: 5;
+        grid-row: 4;
       }
     }
   </style>
@@ -347,6 +396,7 @@
       <section class="progress-topbar"
                id="progressPanel"
                aria-label="Lab progress">
+
         <div class="progress-topbar-heading">
           <strong>Progress</strong>
           <span id="progressPercent">0%</span>
@@ -361,9 +411,33 @@
           <button id="progressCheckBtn" class="button primary" type="button">
             Mark complete
           </button>
+
           <button id="progressResetBtn" class="button secondary" type="button">
             Reset
           </button>
+
+          <div class="document-category-navigation" id="documentCategories">
+            <button class="document-category-button active"
+                    data-category="Beginner"
+                    type="button">
+              Beginner
+              <span class="category-count" id="beginnerCount">0/0</span>
+            </button>
+
+            <button class="document-category-button"
+                    data-category="Intermediate"
+                    type="button">
+              Intermediate
+              <span class="category-count" id="intermediateCount">0/0</span>
+            </button>
+
+            <button class="document-category-button"
+                    data-category="Advanced"
+                    type="button">
+              Advanced
+              <span class="category-count" id="advancedCount">0/0</span>
+            </button>
+          </div>
         </div>
 
         <div id="progressMessage" class="progress-message"></div>
@@ -382,29 +456,6 @@
                   title="Maximize documents"
                   aria-label="Maximize documents">⛶</button>
         </div>
-      </div>
-
-      <div class="document-category-navigation" id="documentCategories">
-        <button class="document-category-button active"
-                data-category="Beginner"
-                type="button">
-          Beginner
-          <span class="category-count" id="beginnerCount">0/0</span>
-        </button>
-
-        <button class="document-category-button"
-                data-category="Intermediate"
-                type="button">
-          Intermediate
-          <span class="category-count" id="intermediateCount">0/0</span>
-        </button>
-
-        <button class="document-category-button"
-                data-category="Advanced"
-                type="button">
-          Advanced
-          <span class="category-count" id="advancedCount">0/0</span>
-        </button>
       </div>
 
       <div id="documentList" class="document-list">
