@@ -1,10 +1,9 @@
-
 document.addEventListener("DOMContentLoaded", () => {
-  const documentSelect = document.getElementById("documentSelect");
   const progressPanel = document.getElementById("progressPanel");
   const progressActions = progressPanel?.querySelector(".progress-actions");
+  const documentList = document.getElementById("documentList");
 
-  if (!documentSelect || !progressPanel || !progressActions) return;
+  if (!documentList || !progressPanel || !progressActions) return;
 
   const allowedLabs = ["ansible", "bash", "linux", "jenkins"];
   const pathParts = location.pathname.split("/").filter(Boolean);
@@ -162,6 +161,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let selectedRating = 0;
   let currentDocument = "";
   let requestInProgress = false;
+  let loadRequestId = 0;
+
+  function getSelectedDocument() {
+    const selectedItem = document.querySelector(
+      "#documentList .document-list-item.selected"
+    );
+
+    return selectedItem?.dataset.documentName || "";
+  }
 
   function renderStars(rating) {
     ratingControl.querySelectorAll(".df-star").forEach(button => {
@@ -187,7 +195,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadFeedback() {
-    const name = documentSelect.value || "";
+    const name = getSelectedDocument();
+    const requestId = ++loadRequestId;
 
     currentDocument = name;
     resetRating();
@@ -214,7 +223,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const data = await response.json();
 
-      if (currentDocument !== name) return;
+      if (
+        requestId !== loadRequestId ||
+        currentDocument !== name ||
+        getSelectedDocument() !== name
+      ) {
+        return;
+      }
 
       selectedRating = Number(data.feedback?.rating || 0);
       commentInput.value = data.feedback?.feedback || "";
@@ -225,7 +240,9 @@ document.addEventListener("DOMContentLoaded", () => {
         submitButton.textContent = "Update";
       }
     } catch (error) {
-      setStatus(error.message, true);
+      if (requestId === loadRequestId) {
+        setStatus(error.message, true);
+      }
     }
   }
 
@@ -242,7 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   submitButton.addEventListener("click", async () => {
-    const name = documentSelect.value || "";
+    const name = getSelectedDocument();
 
     if (!name || name !== currentDocument || requestInProgress) return;
 
@@ -278,9 +295,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       setStatus("Feedback saved.");
       submitButton.textContent = "Update";
+
     } catch (error) {
       setStatus(error.message, true);
       submitButton.textContent = "Submit";
+
     } finally {
       requestInProgress = false;
       submitButton.disabled = false;
@@ -296,21 +315,25 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  documentSelect.addEventListener("change", loadFeedback);
+  documentList.addEventListener("click", event => {
+    if (event.target.closest(".document-list-item")) {
+      window.setTimeout(loadFeedback, 0);
+    }
+  });
 
   const observer = new MutationObserver(() => {
-    const name = documentSelect.value || "";
+    const name = getSelectedDocument();
 
     if (name !== currentDocument) {
       loadFeedback();
     }
   });
 
-  observer.observe(documentSelect, {
+  observer.observe(documentList, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["selected"]
+    attributeFilter: ["class", "data-document-name"]
   });
 
   loadFeedback();
